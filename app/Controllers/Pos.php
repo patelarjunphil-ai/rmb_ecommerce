@@ -2,101 +2,93 @@
 
 namespace App\Controllers;
 
-use App\Libraries\PosService; // Import our new service library
+use App\Libraries\PosService;
+use App\Models\ProductModel;
+use App\Models\TransactionModel;
+use App\Models\DailySalesModel;
+// Note: UserModel is not created as the users table is not in the migration
+// use App\Models\UserModel;
 
 class Pos extends BaseController
 {
     protected $posService;
+    protected $productModel;
+    protected $transactionModel;
+    protected $dailySalesModel;
+    // protected $userModel;
 
     public function __construct()
     {
-        // Create an instance of our service library
         $this->posService = new PosService();
+        $this->productModel = new ProductModel();
+        $this->transactionModel = new TransactionModel();
+        $this->dailySalesModel = new DailySalesModel();
+        // $this->userModel = new UserModel();
     }
 
-    /**
-     * Redirect base URL to the dashboard
-     */
     public function index()
     {
         return redirect()->to('dashboard');
     }
 
-    //--------------------------------------------------------------------
-    // PAGE RENDERING METHODS
-    //--------------------------------------------------------------------
-
-    /**
-     * Renders the main Dashboard page
-     */
     public function dashboard()
     {
-        $data['page_id'] = 'dashboard';
+        $data = [
+            'page_id' => 'dashboard',
+            'totalProducts' => $this->productModel->countAll(),
+            'activeProducts' => $this->productModel->where('stock >', 0)->countAllResults(),
+            // 'totalUsers' => $this->userModel->countAll(), // Uncomment when UserModel is ready
+            'totalSales' => $this->dailySalesModel->selectSum('total_amount')->first()['total_amount'] ?? 0,
+        ];
         return view('dashboard_view', $data);
     }
 
-    /**
-     * Renders the Point of Sale (POS) page
-     */
     public function pos()
     {
         $data['page_id'] = 'pos';
         return view('pos_view', $data);
     }
 
-    /**
-     * Renders the Products page
-     */
     public function products()
     {
-        $data['page_id'] = 'products';
+        $data = [
+            'page_id' => 'products',
+            'products' => $this->productModel->findAll(),
+        ];
         return view('products_view', $data);
     }
 
-    /**
-     * Renders the Users page
-     */
     public function users()
     {
-        $data['page_id'] = 'users';
+        $data = [
+            'page_id' => 'users',
+            // 'users' => $this->userModel->findAll(), // Uncomment when UserModel is ready
+        ];
         return view('users_view', $data);
     }
 
-    /**
-     * Renders the Stocks page
-     */
     public function stocks()
     {
-        $data['page_id'] = 'stocks';
+        $data = [
+            'page_id' => 'stocks',
+            'products' => $this->productModel->findAll(),
+        ];
         return view('stocks_view', $data);
     }
 
-    /**
-     * Renders the Profile page
-     */
     public function profile()
     {
         $data['page_id'] = 'profile';
         return view('profile_view', $data);
     }
 
-    /**
-     * Renders the Settings page
-     */
     public function settings()
     {
         $data['page_id'] = 'settings';
         return view('settings_view', $data);
     }
 
-
-    //--------------------------------------------------------------------
-    // API METHODS (Called by JavaScript)
-    //--------------------------------------------------------------------
-
-    /**
-     * API: Search for products
-     */
+    // ... (API methods remain the same)
     public function search()
     {
         $term = $this->request->getGet('term');
@@ -109,12 +101,9 @@ class Pos extends BaseController
         }
     }
 
-    /**
-     * API: Finalize a transaction
-     */
     public function finalize()
     {
-        $data = $this->request->getJSON(true); // Get JSON data as an array
+        $data = $this->request->getJSON(true);
 
         try {
             $result = $this->posService->finalizeTransaction($data);
@@ -124,9 +113,6 @@ class Pos extends BaseController
         }
     }
 
-    /**
-     * API: Get today's unclosed transactions
-     */
     public function today()
     {
         try {
@@ -137,9 +123,6 @@ class Pos extends BaseController
         }
     }
 
-    /**
-     * API: Close the day and generate reports
-     */
     public function close_day()
     {
         $data = $this->request->getJSON(true);
